@@ -472,6 +472,7 @@ def open_caption_detail(d, rng) -> bool:
         return False
     l, t, r, b = target
     try:
+        time.sleep(rng.uniform(0.8, 2.5))
         d.click((l + r) // 2, (t + b) // 2)
         time.sleep(rng.uniform(2.0, 3.5))
         collapse = d(text="收起")
@@ -491,6 +492,7 @@ def share_copy_link(d, rng) -> bool:
     if not btn.exists:
         return False
     try:
+        time.sleep(rng.uniform(0.8, 2.0))
         btn.click()
     except Exception:
         return False
@@ -499,6 +501,7 @@ def share_copy_link(d, rng) -> bool:
         link = d(text="复制链接")
         if link.exists:
             try:
+                time.sleep(rng.uniform(0.5, 1.5))
                 link.click()
                 time.sleep(rng.uniform(1.2, 2.0))
                 if d(description="底部工作表").exists:
@@ -532,8 +535,9 @@ def handle_interest_prompt(d, rng) -> bool:
         return False
     el, label = rng.choice(options)
     try:
+        time.sleep(rng.uniform(1.5, 4.0))
         el.click()
-        time.sleep(rng.uniform(0.8, 1.4))
+        time.sleep(rng.uniform(1.0, 2.0))
         log(f"遇到兴趣选择，随机点击：{label}")
         return True
     except Exception:
