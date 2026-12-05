@@ -583,7 +583,7 @@ def verify(dev, target):
             problems.append("联系人 AppOps 未 ignore: " + ", ".join(cnot))
     else:
         log("  联系人/账号权限: 未请求")
-    log("  提示: 用 env_check.py / verify_hma.py 做进程视角与 PackageManager 实测验证")
+    log("  提示: 用 env_check.py 做进程视角与 PackageManager 实测验证")
     return problems
 
 

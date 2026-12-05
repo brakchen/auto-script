@@ -397,7 +397,7 @@ auto-script/region_setup_backup.json
 
 ```bash
 python login_clean.py [--dry-run] [--disable-adb] [--restart-tiktok] \
-                      [--strict] [--serial <serial>]
+                      [--skip-dev-options] [--strict] [--serial <serial>]
 ```
 
 | 参数 | 说明 |
@@ -405,6 +405,7 @@ python login_clean.py [--dry-run] [--disable-adb] [--restart-tiktok] \
 | `--dry-run` | 只打印将执行的动作，不修改设备 |
 | `--disable-adb` | 最后关闭 USB 调试，会断开 adb |
 | `--restart-tiktok` | 清理后冷启动 TikTok |
+| `--skip-dev-options` | 跳过「关闭开发者选项」这一步，保留 adbd/调试能力；其余步骤照常执行 |
 | `--strict` | 存在 FAIL 时退出 1 |
 | `--serial` | 指定设备 |
 
@@ -417,6 +418,7 @@ python login_clean.py [--dry-run] [--disable-adb] [--restart-tiktok] \
 2. **开发者选项**
    - `settings put global development_settings_enabled 0`
    - 写入后回读，失败返回非 0
+   - 加 `--skip-dev-options` 时整步跳过（MIUI 上关闭开发者选项可能连带停掉 adbd）
 3. **代理链路**
    - 检查 `tun/ppp/wg` 是否 UP
    - 没有时只给 WARN

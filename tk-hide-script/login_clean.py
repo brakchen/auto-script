@@ -163,6 +163,8 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--disable-adb", action="store_true", help="同时关闭 USB 调试（会断开 adb）")
     ap.add_argument("--restart-tiktok", action="store_true", help="清理后冷启动 TikTok")
+    ap.add_argument("--skip-dev-options", action="store_true",
+                    help="不关闭开发者选项（该步会连带影响 adbd，需要保留 adb 时使用）")
     ap.add_argument("--serial", default=None)
     ap.add_argument("--strict", action="store_true", help="存在 FAIL 时退出码 1")
     args = ap.parse_args()
@@ -172,7 +174,10 @@ def main():
 
     ok = True
     ok = frida_clean(d, args.dry_run) and ok
-    ok = dev_options(d, args.dry_run) and ok
+    if args.skip_dev_options:
+        print("[2/5] 开发者选项: 已按 --skip-dev-options 跳过（保持现状）")
+    else:
+        ok = dev_options(d, args.dry_run) and ok
     vpn_check(d)
     view = tiktok_view(d)
     if view is False:
@@ -191,7 +196,7 @@ def main():
 
 if __name__ == "__main__":
     try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
     except Exception:
         pass
     main()
