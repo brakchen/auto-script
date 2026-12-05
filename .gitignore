@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+region_setup_backup.json
+lspddb_work/
