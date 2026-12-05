@@ -155,6 +155,21 @@ def parse_bounds(s):
     return tuple(int(x) for x in m.groups())
 
 
+def parse_count(text: str) -> int:
+    """解析 5,273 / 102.6K / 11.9万 这类计数。"""
+    s = (text or "").replace(",", "").replace(" ", "").strip()
+    m = re.match(r"([\d.]+)\s*([KkMm万wW千]?)", s)
+    if not m:
+        return 0
+    try:
+        num = float(m.group(1))
+    except ValueError:
+        return 0
+    suffix = m.group(2).lower()
+    mult = {"k": 1000, "m": 1000000, "万": 10000, "w": 10000, "千": 1000}.get(suffix, 1)
+    return int(num * mult)
+
+
 def is_vietnamese(text: str) -> bool:
     if not text:
         return False
@@ -185,10 +200,43 @@ class FeedItem:
     caption: str = ""
     title: str = ""
     comment_count: int = 0
+    like_count: int = 0
     liked: bool = False
     is_live: bool = False
     is_ad: bool = False
     is_photo: bool = False
+
+
+LIKE_TOPIC_BOOST = {
+    "funny": 0.20,
+    "food": 0.18,
+    "beauty": 0.18,
+    "pet": 0.18,
+    "music": 0.15,
+    "travel": 0.10,
+    "sport": 0.10,
+    "tips": 0.08,
+}
+
+
+def like_probability(item: FeedItem, args) -> float:
+    p = max(0.0, min(1.0, args.like_rate))
+    for topic in topics_of(item.caption + " " + item.title):
+        p += LIKE_TOPIC_BOOST.get(topic, 0.0)
+    likes = item.like_count
+    if likes >= 1000000:
+        p += 0.03
+    elif likes >= 100000:
+        p += 0.06
+    elif likes >= 10000:
+        p += 0.10
+    elif likes >= 1000:
+        p += 0.12
+    elif likes >= 100:
+        p += 0.05
+    else:
+        p -= 0.10
+    return max(0.05, min(args.like_cap, p))
 
 
 def is_vietnamese_item(item: FeedItem) -> bool:
@@ -254,6 +302,10 @@ def parse_feed(xml: str) -> FeedItem:
             item.is_ad = True
         if rid == "g8m" and "点赞" in desc:
             item.liked = "取消" in desc
+        if rid == "g8b":
+            count = parse_count(t)
+            if count:
+                item.like_count = count
         if rid == "eq2" and desc:
             m = re.search(r"([\d,\.]+)\s*条评论", desc)
             if m:
@@ -814,13 +866,15 @@ def run_session(d, rng, args, duration_sec: float, session_no: int, used_comment
                 else:
                     break
             log(f"  实际横滑翻页 {viewed} 次")
-            if vi and args.like_rate > 0 and not item.liked and rng.random() < args.like_rate:
-                if args.dry_run:
-                    log("  [dry-run] 将点赞")
-                else:
-                    like_video(d)
-                    stats.likes += 1
-                    log("  已点赞")
+            if vi and args.like_rate > 0 and not item.liked:
+                prob = like_probability(item, args)
+                if rng.random() < prob:
+                    if args.dry_run:
+                        log(f"  [dry-run] 将点赞（赞 {item.like_count}，概率 {prob:.2f}）")
+                    else:
+                        like_video(d)
+                        stats.likes += 1
+                        log(f"  已点赞（赞 {item.like_count}，概率 {prob:.2f}）")
             stats.watch_seconds += time.time() - t0
             time.sleep(rng.uniform(1.0, 2.0))
             swipe_feed(d, rng)
@@ -850,13 +904,15 @@ def run_session(d, rng, args, duration_sec: float, session_no: int, used_comment
         time.sleep(watch)
         stats.watch_seconds += watch
 
-        if args.like_rate > 0 and not item.liked and rng.random() < args.like_rate:
-            if args.dry_run:
-                log("  [dry-run] 将点赞")
-            else:
-                like_video(d)
-                stats.likes += 1
-                log("  已点赞")
+        if args.like_rate > 0 and not item.liked:
+            prob = like_probability(item, args)
+            if rng.random() < prob:
+                if args.dry_run:
+                    log(f"  [dry-run] 将点赞（赞 {item.like_count}，概率 {prob:.2f}）")
+                else:
+                    like_video(d)
+                    stats.likes += 1
+                    log(f"  已点赞（赞 {item.like_count}，概率 {prob:.2f}）")
 
         if (
             args.comment_rate > 0
@@ -886,7 +942,8 @@ def main() -> int:
     parser.add_argument("--max-rest", type=float, default=45.0, help="轮间最长休息分钟数")
     parser.add_argument("--minutes", type=float, default=None, help="固定每轮分钟数（覆盖随机 20-40）")
     parser.add_argument("--videos", type=int, default=0, help="每轮最多刷多少条，0 表示不限")
-    parser.add_argument("--like-rate", type=float, default=0.3, help="越南语视频点赞概率")
+    parser.add_argument("--like-rate", type=float, default=0.45, help="越南语视频点赞基础概率")
+    parser.add_argument("--like-cap", type=float, default=0.9, help="点赞概率上限")
     parser.add_argument("--comment-rate", "--reply-rate", dest="comment_rate", type=float,
                         default=0.2, help="越南语视频发表评论的概率")
     parser.add_argument("--max-comments", "--max-replies", dest="max_comments", type=int,

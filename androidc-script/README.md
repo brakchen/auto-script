@@ -114,7 +114,8 @@ Windows 下建议用 Git Bash 或 PowerShell 运行；脚本已处理 UTF-8 输�
 | `--min-rest` / `--max-rest` | `15` / `45` | 轮间休息分钟数范围 |
 | `--minutes` | 无 | 固定每轮分钟数，覆盖随机 20–40 |
 | `--videos` | `0` | 每轮最多刷多少条，`0` 表示不限 |
-| `--like-rate` | `0.3` | 越南内容点赞概率 |
+| `--like-rate` | `0.45` | 越南内容点赞基础概率 |
+| `--like-cap` | `0.9` | 点赞概率上限 |
 | `--comment-rate`（别名 `--reply-rate`） | `0.2` | 越南内容发表评论的概率 |
 | `--max-comments`（别名 `--max-replies`） | `3` | 每轮最多发几条评论 |
 | `--full-watch-min` / `--full-watch-max` | `30` / `70` | 完播型停留秒数 |
@@ -166,7 +167,11 @@ Windows 下建议用 Git Bash 或 PowerShell 运行；脚本已处理 UTF-8 输�
 
 ### 6.4 点赞与评论
 
-- 点赞：仅越南内容，`--like-rate` 概率触发；界面显示已点赞（`取消`）会跳过
+- 点赞：仅越南内容，概率由三部分计算：
+  1. 基础概率 `--like-rate`（默认 0.45）
+  2. 内容类型加成：搞笑/美食/美妆/宠物 +0.18~0.20，音乐 +0.15，旅行/运动 +0.10，技巧 +0.08
+  3. 当前点赞数加成：1千–1万 +0.12，1万–10万 +0.10，10万–100万 +0.06，100万以上 +0.03，100以下 -0.10
+  最终概率限制在 0.05 ~ `--like-cap`（默认 0.9）；界面显示已点赞（`取消`）会跳过；日志会打印点赞数和本次概率
 - 评论触发条件：越南内容、视频评论数 ≥5、`--comment-rate` 命中、未超过 `--max-comments`
 - 评论流程：
   1. 打开评论区，向上翻 2–3 屏，收集最多约 8 条评论
@@ -216,7 +221,7 @@ androidc-script/
 | 区块 | 主要函数 |
 |---|---|
 | 常量与词表 | `VI_CHARS`、`VI_WORDS`、`VI_STRONG_SURNAMES`、`VI_NAME_TOKENS`、`VI_HASHTAGS`、`VI_PLACES`、`TOPICS`、`COMMENT_TEMPLATES`、`TOPIC_COMMENTS` |
-| 识别 | `is_vietnamese`、`is_vietnamese_author`、`is_vietnamese_item`、`parse_feed`、`comment_category`、`topics_of` |
+| 识别 | `is_vietnamese`、`is_vietnamese_author`、`is_vietnamese_item`、`parse_feed`、`parse_count`、`comment_category`、`topics_of`、`like_probability` |
 | 设备操作 | `connect`、`wake`、`launch_tiktok`、`stop_tiktok`、`swipe_feed`、`swipe_photo`、`like_video` |
 | 照片 | `_photo_signature`、`_photo_changed`、`swipe_photo_verified` |
 | 评论区 | `open_comments`、`close_comments`、`collect_comment_texts`、`summarize_comments`、`pick_comment_text`、`comment_on_video` |
