@@ -17,6 +17,8 @@ env_check.py — TikTok 环境完整性检测（只读体检，不修改设备�
   K. 定位权限 / 定位监听
   L. 联系人 / 账号权限
 输出：每项 PASS/WARN/FAIL + 证据；--json 输出机器可读结果；--strict 有 FAIL 时退出 1。
+--app-view：只保留目标 App 可感知的项，剔除宿主观角的 root/Magisk/LSPosed 痕迹检查
+            （root 存在本身不是问题，“App 看不见 root”才是，此项由 J 段体现）。
 """
 
 import argparse
@@ -468,6 +470,9 @@ def main():
     ap = argparse.ArgumentParser(description="TikTok 环境完整性检测（只读）")
     ap.add_argument("--serial", default=None)
     ap.add_argument("--json", action="store_true", help="输出 JSON")
+    ap.add_argument("--app-view", action="store_true",
+                    help="只看 TikTok 能感知到的项：排除宿主视角的 root 文件/管理器/挂载"
+                         "与 LSPosed、SELinux 目录等检查，汇总与退出码只基于剩余项")
     ap.add_argument("--strict", action="store_true", help="存在 FAIL 时退出码 1")
     args = ap.parse_args()
 
@@ -485,14 +490,39 @@ def main():
     check_target_view(d, R)
     check_location(d, R)
     check_contacts(d, R)
+
+    if args.app_view:
+        # 这些项是把设备当“外面”看（root 本体、Magisk 管理器、/proc/mounts、
+        # LSPosed 目录、SELinux 开关），目标 App 并不可见；App 视角模式下剔除，
+        # 真正的“看不见 root”由 J 段（/proc/<pid>/mounts 与 maps）体现。
+        host_view = {
+            ("A. Root / 超级权限", "su/Magisk 文件"),
+            ("A. Root / 超级权限", "Root 管理器应用"),
+            ("A. Root / 超级权限", "Magisk 版本"),
+            ("A. Root / 超级权限", "Magisk 挂载残留"),
+            ("B. 注入框架", "Xposed/Zygisk 组件"),
+            ("G. SELinux / 系统完整性", "SELinux"),
+        }
+        dropped = [r for r in R.rows if (r[0], r[1]) in host_view]
+        R.rows = [r for r in R.rows if (r[0], r[1]) not in host_view]
+    else:
+        dropped = []
+
     fails, warns = R.summary()
 
     if args.json:
-        print(json.dumps(R.as_json(fails, warns), ensure_ascii=False, indent=2))
+        out = R.as_json(fails, warns)
+        out["app_view"] = bool(args.app_view)
+        out["excluded_host_view"] = len(dropped)
+        print(json.dumps(out, ensure_ascii=False, indent=2))
     else:
         print("=" * 62)
-        print("TikTok 环境完整性检测（只读，不会修改设备）")
+        print("TikTok 环境完整性检测（只读，不会修改设备）"
+              + ("  [APP-VIEW 模式]" if args.app_view else ""))
         print("=" * 62)
+        if dropped:
+            print(f"（已排除 {len(dropped)} 项宿主视角检查："
+                  f"{'、'.join(r[1] for r in dropped)}）")
         R.print_all()
         print("\n" + "=" * 62)
         print("汇总：FAIL %d 项，WARN %d 项" % (fails, warns))
@@ -509,7 +539,7 @@ def main():
 
 if __name__ == "__main__":
     try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
     except Exception:
         pass
     main()

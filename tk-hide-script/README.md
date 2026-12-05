@@ -145,14 +145,19 @@ python env_check.py --serial <serial> --strict
 ### 5.1 用法
 
 ```bash
-python env_check.py [--serial <serial>] [--json] [--strict]
+python env_check.py [--serial <serial>] [--json] [--strict] [--app-view]
 ```
 
 | 参数 | 说明 |
 |---|---|
 | `--serial` | 指定设备；多设备时必填 |
-| `--json` | 输出 JSON：`rows`、`fail`、`warn` |
+| `--json` | 输出 JSON：`rows`、`fail`、`warn`（外加 `app_view`、`excluded_host_view`） |
 | `--strict` | 有 FAIL 时退出码 1 |
+| `--app-view` | 只看目标 App 能感知到的项：剔除宿主视角的 `su/Magisk 文件`、`Root 管理器应用`、`Magisk 版本`、`Magisk 挂载残留`、`Xposed/Zygisk 组件`、`SELinux` 六项；汇总与退出码只算剩余项 |
+
+`--app-view` 的用处：root 存在本身不是问题，“App 看不见 root”才是。
+完整审计会把 root 本体判定为 FAIL，导致 `--strict` 在有 root 的机器上永远返回 1；
+`--app-view` 下真正的判据是 J 段（`/proc/<pid>/mounts` 与 `/proc/<pid>/maps` 里的 magisk/zygisk/frida 痕迹数必须为 0）。
 
 ### 5.2 检查项
 
