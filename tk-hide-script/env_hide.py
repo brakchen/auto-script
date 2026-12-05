@@ -40,16 +40,20 @@ HMA_PKG = "com.tsng.hidemyapplist"
 ZA_MODULE = "zygisk-assistant"
 LSPD_MODULE = "zygisk_lsposed"
 
-# 已验证的下载源与 SHA256（设备走代理下载；失败时主机下载后 push）。
-# Android 9 必须用 LSPosed 1.8.6（1.9.2 在 API 28 上 daemon 崩溃）；HMA 3.6.1 支持 API 28。
+# 已验证的组件版本与 SHA256；优先使用 vendor/ 本地文件，缺失时才回退下载。
+# Android 9 固定使用 LSPosed 1.8.6；HMA 3.6.1 支持 API 28。
 URL_ZA = "https://github.com/snake-4/Zygisk-Assistant/releases/download/v2.1.4/Zygisk-Assistant-v2.1.4-1013f8a-release.zip"
 SHA_ZA = "9eca30a269dc676a66f67a9339185dee55cccd47dc1fc8eeea5416124626d67a"
 URL_LSPD_186 = "https://github.com/LSPosed/LSPosed/releases/download/v1.8.6/LSPosed-v1.8.6-6712-zygisk-release.zip"
 SHA_LSPD_186 = "5506ebd906d3f0ecd1c26a139593340f82d2977ae2234cbb34cc50d22228d4d8"
-URL_LSPD_192 = "https://github.com/LSPosed/LSPosed/releases/download/v1.9.2/LSPosed-v1.9.2-7024-zygisk-release.zip"
-SHA_LSPD_192 = "0ebc6bcb465d1c4b44b7220ab5f0252e6b4eb7fe43da74650476d2798bb29622"
 URL_HMA_361 = "https://github.com/Dr-TSNG/Hide-My-Applist/releases/download/V3.6.1/HMA-V3.6.1.r462.4524dde-release.apk"
 SHA_HMA_361 = "afc2a7938434a9414bcedcc0d2c7c14e87ba79254e4a6b786389363e6708ac2e"
+
+# 仓库内固定的离线组件，优先使用；缺失时才回退到 URL 下载。
+VENDOR_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor")
+LOCAL_ZA = os.path.join(VENDOR_DIR, "Zygisk-Assistant-v2.1.4-1013f8a-release.zip")
+LOCAL_LSPD = os.path.join(VENDOR_DIR, "LSPosed-v1.8.6-6712-zygisk-release.zip")
+LOCAL_HMA = os.path.join(VENDOR_DIR, "HMA-V3.6.1.r462.4524dde-release.apk")
 
 DEFAULT_HIDE = [
     "com.topjohnwu.magisk",
@@ -92,11 +96,18 @@ def _verify_file(dev, dst, min_size, sha256):
     return ok
 
 
-def download(dev, url, dst, min_size, sha256, dry=False):
-    """设备端 curl 下载 → 校验；失败则主机下载 + adb push。"""
-    log("  下载: %s" % url.split("/")[-1])
+def download(dev, url, dst, min_size, sha256, dry=False, local=None):
+    """优先 push 仓库内本地文件；缺失时才走设备 curl / 主机下载。"""
     if dry:
+        log("  (dry-run) 使用本地文件或下载: %s" % url.split("/")[-1])
         return True
+    if local and os.path.exists(local):
+        log("  使用本地文件: %s" % os.path.basename(local))
+        dev.adb("push", local, dst, timeout=180)
+        if _verify_file(dev, dst, min_size, sha256):
+            return True
+        log("  本地文件校验失败，回退下载")
+    log("  下载: %s" % url.split("/")[-1])
     dev.sh("curl -sL --connect-timeout 5 --max-time 150 -o %s %s"
            % (shlex.quote(dst), shlex.quote(url)))
     if _verify_file(dev, dst, min_size, sha256):
@@ -133,8 +144,6 @@ def check_env(dev, R):
     if pkg:
         R["target"] = pkg
     log("  目标应用: %s" % (R["target"] or "未找到 TikTok"))
-    if sdk > 28:
-        log("  提示: SDK %s > 28，将使用 LSPosed 1.9.2" % sdk)
     return sdk
 
 
@@ -213,7 +222,7 @@ def install_zygisk_assistant(dev, dry):
     if dry:
         log("  (dry-run) 将下载并安装 Zygisk Assistant")
         return False
-    if not download(dev, URL_ZA, "/data/local/tmp/za.zip", 50000, SHA_ZA):
+    if not download(dev, URL_ZA, "/data/local/tmp/za.zip", 50000, SHA_ZA, local=LOCAL_ZA):
         log("  FAIL: 下载失败")
         dev.sh("rm -f /data/local/tmp/za.zip")
         return False
@@ -223,21 +232,18 @@ def install_zygisk_assistant(dev, dry):
     return "Done" in out
 
 
-def install_lsposed(dev, sdk, dry):
-    if sdk <= 28:
-        url, sha, tag = URL_LSPD_186, SHA_LSPD_186, "1.8.6"
-    else:
-        url, sha, tag = URL_LSPD_192, SHA_LSPD_192, "1.9.2"
-    log("\n[3] LSPosed %s（Android SDK %s）" % (tag, sdk))
+def install_lsposed(dev, dry):
+    log("\n[3] LSPosed 1.8.6（Android 9）")
     moddir = "/data/adb/modules/%s" % LSPD_MODULE
     if dev.sh("test -d %s && echo yes" % moddir) == "yes":
         ver = dev.sh("cat %s/module.prop 2>/dev/null | grep version" % moddir)
         log("  已安装: %s" % (ver.replace("\n", " ") or "未知版本"))
         return False
     if dry:
-        log("  (dry-run) 将下载并安装 LSPosed %s" % tag)
+        log("  (dry-run) 将安装 LSPosed 1.8.6")
         return False
-    if not download(dev, url, "/data/local/tmp/lspd.zip", 500000, sha):
+    if not download(dev, URL_LSPD_186, "/data/local/tmp/lspd.zip", 500000, SHA_LSPD_186,
+                    local=LOCAL_LSPD):
         log("  FAIL: 下载失败")
         dev.sh("rm -f /data/local/tmp/lspd.zip")
         return False
@@ -247,15 +253,16 @@ def install_lsposed(dev, sdk, dry):
     return "Done" in out
 
 
-def install_hma(dev, sdk, dry):
+def install_hma(dev, dry):
     log("\n[4] Hide My Applist")
     if dev.sh("pm path %s" % HMA_PKG):
         log("  已安装")
         return False
     if dry:
-        log("  (dry-run) 将下载并安装 HMA 3.6.1")
+        log("  (dry-run) 将安装 HMA 3.6.1")
         return False
-    if not download(dev, URL_HMA_361, "/data/local/tmp/hma.apk", 1000000, SHA_HMA_361):
+    if not download(dev, URL_HMA_361, "/data/local/tmp/hma.apk", 1000000, SHA_HMA_361,
+                    local=LOCAL_HMA):
         log("  FAIL: 下载失败")
         dev.sh("rm -f /data/local/tmp/hma.apk")
         return False
@@ -617,7 +624,7 @@ def main():
     log("环境隐藏配置（路线 B）" + (" [DRY-RUN]" if args.dry_run else ""))
     log("=" * 62)
 
-    sdk = check_env(dev, R)
+    check_env(dev, R)
     target = R["target"]
     if not target:
         raise SystemExit("未找到 TikTok 包，可用 --target 指定")
@@ -625,8 +632,8 @@ def main():
     if not magisk_setup(dev, target, args.dry_run):
         rc = 1
     news = [install_zygisk_assistant(dev, args.dry_run),
-            install_lsposed(dev, sdk, args.dry_run),
-            install_hma(dev, sdk, args.dry_run)]
+            install_lsposed(dev, args.dry_run),
+            install_hma(dev, args.dry_run)]
     installed = any(news)
 
     # LSPosed 首次安装需要重启初始化 db

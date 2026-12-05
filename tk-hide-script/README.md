@@ -37,7 +37,11 @@ auto-script/
     ├── env_hide.py
     ├── login_clean.py
     ├── region_setup.py
-    └── env_common.py
+    ├── env_common.py
+    └── vendor/
+        ├── Zygisk-Assistant-v2.1.4-1013f8a-release.zip
+        ├── LSPosed-v1.8.6-6712-zygisk-release.zip
+        └── HMA-V3.6.1.r462.4524dde-release.apk
 ```
 
 运行时会在仓库根目录生成：
@@ -60,6 +64,7 @@ auto-script/
 - Android 设备已开启开发者选项和 USB 调试
 - 设备已 root，`su -c id` 返回 `uid=0`
 - 目标系统：**Android 9 / API 28**
+- 仓库已内置 `vendor/` 三个安装包（约 6MB），离线也可完成隐藏栈安装
 - 已安装 TikTok：
   - `com.zhiliaoapp.musically`（国际版，主要目标）
   - `com.ss.android.ugc.trill`（部分地区的变体，脚本也会识别）
@@ -207,12 +212,12 @@ python env_hide.py [--dry-run] [--reboot] [--hide-pkg <pkg>]... \
    - 加入 `目标包|目标包`、`目标包|com.ss.android.ugc.aweme`
    - 如果安装了 `com.ss.android.ugc.aweme`，也加入它自己的项
 2. **Zygisk Assistant 2.1.4**
-   - 下载、SHA256 校验、`magisk --install-module`
+   - 优先使用 `vendor/` 本地 zip，SHA256 校验后 `magisk --install-module`
 3. **LSPosed**
-   - Android 9 使用 1.8.6
-   - 其他 SDK 代码保留 1.9.2 分支，但未在本项目 Android 9 设备之外验证
+   - Android 9 固定使用 1.8.6，优先使用 `vendor/` 本地 zip
+   - 不再使用 LSPosed 1.9.2
 4. **Hide My Applist 3.6.1**
-   - 下载 APK、SHA256 校验、`pm install`
+   - 优先使用 `vendor/` 本地 APK，SHA256 校验后 `pm install`
 5. **LSPosed 作用域**
    - 将 HMA 作用域设为 `android` + 目标包
    - 使用 UPSERT 写 `modules_config.db`，保留已有 mid 和作用域
@@ -252,12 +257,29 @@ python env_hide.py [--dry-run] [--reboot] [--hide-pkg <pkg>]... \
 - LSPosed 作用域写入后，HMA 在 system_server 侧生效可能还需要再重启一次
 - 典型流程是「安装 → 重启 → 重跑 → 再重启 → 再重跑」，直到 `rc=0`
 
-### 6.5 下载与校验
+### 6.5 组件来源与离线文件
 
-- 设备端优先用 `curl` 下载（连接超时 5 秒）
-- 失败时自动改为主机下载 + `adb push`
-- 三个组件都内置 SHA256，校验失败会拒绝安装
-- 下载的 zip/apk 在安装结束后从 `/data/local/tmp` 删除
+仓库内已固定版本，位于 `tk-hide-script/vendor/`，总计约 6MB：
+
+| 组件 | 版本 | 文件 | 大小 | SHA256 | 来源 |
+|---|---|---|---|---|---|
+| Zygisk Assistant | v2.1.4 | `Zygisk-Assistant-v2.1.4-1013f8a-release.zip` | 392,961 B | `9eca30a269dc676a66f67a9339185dee55cccd47dc1fc8eeea5416124626d67a` | [GitHub Release](https://github.com/snake-4/Zygisk-Assistant/releases/tag/v2.1.4) |
+| LSPosed | v1.8.6 | `LSPosed-v1.8.6-6712-zygisk-release.zip` | 2,362,560 B | `5506ebd906d3f0ecd1c26a139593340f82d2977ae2234cbb34cc50d22228d4d8` | [GitHub Release](https://github.com/LSPosed/LSPosed/releases/tag/v1.8.6) |
+| Hide My Applist | v3.6.1 | `HMA-V3.6.1.r462.4524dde-release.apk` | 3,626,015 B | `afc2a7938434a9414bcedcc0d2c7c14e87ba79254e4a6b786389363e6708ac2e` | [GitHub Release](https://github.com/Dr-TSNG/Hide-My-Applist/releases/tag/V3.6.1) |
+
+> 这些二进制来自各自开源项目，版权归原作者所有，使用时请遵循对应仓库的许可证。
+
+安装顺序：
+
+1. 优先把 `vendor/` 中的本地文件 `adb push` 到 `/data/local/tmp`
+2. 在设备端校验大小和 SHA256
+3. 校验通过后安装
+4. 本地文件缺失或校验失败时，才回退到：
+   - 设备端 `curl`（连接超时 5 秒）
+   - 主机下载 + `adb push`
+5. 安装结束后删除 `/data/local/tmp` 中的 zip/apk
+
+这样做可以保证不同时间、不同网络环境下安装到设备的组件版本完全一致。LSPosed 固定为 Android 9 可用的 1.8.6，不再下载 1.9.2。
 
 ### 6.6 退出码
 
@@ -684,7 +706,7 @@ adb shell "su -c 'rm -rf /sdcard/Android/data/com.zhiliaoapp.musically'"
 - 设备：Xiaomi MI 6（sagit）
 - 系统：Android 9 / API 28
 - Root：Magisk 31.1
-- 隐藏栈：Zygisk Assistant 2.1.4 + LSPosed 1.8.6 + HMA 3.6.1
+- 隐藏栈：Zygisk Assistant 2.1.4 + LSPosed 1.8.6 + HMA 3.6.1（均已内置到 `vendor/`）
 - TikTok：`com.zhiliaoapp.musically` 47.4.3
 - 主机：Windows + Python 3.12
 
