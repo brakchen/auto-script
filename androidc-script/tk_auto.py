@@ -17,6 +17,8 @@
     python tk_auto.py --dump-ui
 """
 
+from __future__ import annotations
+
 import argparse
 import random
 import re
@@ -28,10 +30,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import uiautomator2 as u2
+# uiautomator2 为运行期依赖（pip install -r requirements.txt）；当前解释器未安装时仅影响检查器
+import uiautomator2 as u2  # type: ignore[import-not-found]
 
 if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
 
 TIKTOK_PACKAGE = "com.zhiliaoapp.musically"
 DEFAULT_SERIAL = "bbd7e21"
@@ -328,7 +331,7 @@ def parse_feed(xml: str) -> FeedItem:
 class CommentItem:
     text: str
     bounds: tuple
-    reply_bounds: tuple = None
+    reply_bounds: tuple | None = None
 
 
 def extract_comments(xml: str):
