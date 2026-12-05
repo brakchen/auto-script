@@ -28,9 +28,11 @@
 
 ```text
 auto-script/
-├── README.md
-├── requirements.txt
-├── tk_auto.py
+├── .gitignore
+├── androidc-script/
+│   ├── README.md
+│   ├── requirements.txt
+│   └── tk_auto.py
 └── tk-hide-script/
     ├── README.md
     ├── env_check.py
