@@ -1057,7 +1057,7 @@ def main() -> int:
     parser.add_argument("--like-rate", type=float, default=0.45, help="越南语视频点赞基础概率")
     parser.add_argument("--like-cap", type=float, default=0.9, help="点赞概率上限")
     parser.add_argument("--comment-rate", "--reply-rate", dest="comment_rate", type=float,
-                        default=0.2, help="越南语视频发表评论的概率")
+                        default=0.008, help="每条视频的评论概率（默认 0.8%，约 0.5%-1%）")
     parser.add_argument("--max-comments", "--max-replies", dest="max_comments", type=int,
                         default=3, help="每轮最多发表几条评论")
     parser.add_argument("--detail-rate", type=float, default=0.10, help="随机展开文案详情的概率")
