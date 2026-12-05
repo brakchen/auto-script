@@ -451,6 +451,31 @@ def dismiss_popups(d) -> None:
         pass
 
 
+def handle_interest_prompt(d, rng) -> bool:
+    """遇到“感兴趣 / 不感兴趣”选择时随机点一个。"""
+    options = []
+    for txt in ("不感兴趣", "Not interested"):
+        el = d(text=txt)
+        if el.exists:
+            options.append((el, txt))
+            break
+    for txt in ("感兴趣", "Interested"):
+        el = d(text=txt)
+        if el.exists:
+            options.append((el, txt))
+            break
+    if not options:
+        return False
+    el, label = rng.choice(options)
+    try:
+        el.click()
+        time.sleep(rng.uniform(0.8, 1.4))
+        log(f"遇到兴趣选择，随机点击：{label}")
+        return True
+    except Exception:
+        return False
+
+
 def swipe_feed(d, rng) -> None:
     """快速上滑（带轻微随机抖动），统一所有视频切换手势。"""
     info = d.info
@@ -796,6 +821,8 @@ def run_session(d, rng, args, duration_sec: float, session_no: int, used_comment
 
         try:
             xml = d.dump_hierarchy()
+            if handle_interest_prompt(d, rng):
+                continue
             if not any(k in xml for k in ("首页", "推荐", "Home", "For You")) or "限时动态" in xml:
                 log("已离开视频流，返回")
                 d.press("back")

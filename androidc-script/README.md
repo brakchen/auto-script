@@ -26,6 +26,7 @@
 | 直播处理 | 快速上滑跳过，不进入直播间；误入会自动返回 |
 | 广告处理 | 识别“赞助 / 广告音乐 / Sponsored”，快速划走 |
 | 照片帖 | 横滑逐张浏览，截图校验翻页，最后一张自动停止 |
+| 兴趣选择 | 遇到“感兴趣 / 不感兴趣”弹窗时随机点一个 |
 | 异常恢复 | 同一条视频卡住会重试滑动，仍失败则刷新推荐页 |
 | 休息关进程 | 休息前 `force-stop` TikTok，下一轮自动重新启动 |
 
@@ -134,11 +135,12 @@ Windows 下建议用 Git Bash 或 PowerShell 运行；脚本已处理 UTF-8 输�
 ### 6.1 每条视频的处理顺序
 
 1. 读取界面层级并识别当前内容
-2. 直播 → 快速上滑跳过（不点击）
-3. 广告（`赞助` / `广告音乐` / `Sponsored`）→ 停留 0.4–0.9 秒后划走
-4. 照片帖（`tv_label` 为“照片”）→ 横滑浏览 2–4 张
-5. 普通视频 → 按停留策略观看，按概率点赞/评论
-6. 快速上滑进入下一条，停顿 1–2.5 秒
+2. 遇到“感兴趣 / 不感兴趣”选择弹窗 → 随机点击一个
+3. 直播 → 快速上滑跳过（不点击）
+4. 广告（`赞助` / `广告音乐` / `Sponsored`）→ 停留 0.4–0.9 秒后划走
+5. 照片帖（`tv_label` 为“照片”）→ 横滑浏览 2–4 张
+6. 普通视频 → 按停留策略观看，按概率点赞/评论
+7. 快速上滑进入下一条，停顿 1–2.5 秒
 
 ### 6.2 越南内容判断
 
@@ -222,7 +224,7 @@ androidc-script/
 |---|---|
 | 常量与词表 | `VI_CHARS`、`VI_WORDS`、`VI_STRONG_SURNAMES`、`VI_NAME_TOKENS`、`VI_HASHTAGS`、`VI_PLACES`、`TOPICS`、`COMMENT_TEMPLATES`、`TOPIC_COMMENTS` |
 | 识别 | `is_vietnamese`、`is_vietnamese_author`、`is_vietnamese_item`、`parse_feed`、`parse_count`、`comment_category`、`topics_of`、`like_probability` |
-| 设备操作 | `connect`、`wake`、`launch_tiktok`、`stop_tiktok`、`swipe_feed`、`swipe_photo`、`like_video` |
+| 设备操作 | `connect`、`wake`、`launch_tiktok`、`stop_tiktok`、`swipe_feed`、`swipe_photo`、`like_video`、`handle_interest_prompt` |
 | 照片 | `_photo_signature`、`_photo_changed`、`swipe_photo_verified` |
 | 评论区 | `open_comments`、`close_comments`、`collect_comment_texts`、`summarize_comments`、`pick_comment_text`、`comment_on_video` |
 | 时间与轮次 | `parse_windows`、`now_vn`、`in_active_window`、`next_window_start`、`window_end`、`sleep_for`、`wait_for_active` |
