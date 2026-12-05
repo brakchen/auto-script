@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 region_setup_backup.json
 lspddb_work/
+
+# 本地下载的 TikTok 安装包（体积大，不入库；vendor/ 下的模块包仍然入库）
+TikTok-*.apk
+TikTok-*.apk.part
+region_setup_backup.*.json
