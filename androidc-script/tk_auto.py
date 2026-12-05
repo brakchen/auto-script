@@ -260,6 +260,8 @@ class Stats:
     likes: int = 0
     comments: int = 0
     photos: int = 0
+    details: int = 0
+    shares: int = 0
     watch_seconds: float = 0.0
     used_comments: set = field(default_factory=set)
 
@@ -272,6 +274,8 @@ def merge_stats(total: Stats, part: Stats) -> None:
     total.likes += part.likes
     total.comments += part.comments
     total.photos += part.photos
+    total.details += part.details
+    total.shares += part.shares
     total.watch_seconds += part.watch_seconds
     total.used_comments |= part.used_comments
 
@@ -449,6 +453,66 @@ def dismiss_popups(d) -> None:
             time.sleep(0.5)
     except Exception:
         pass
+
+
+def open_caption_detail(d, rng) -> bool:
+    """点击文案“展开”查看详情，阅读后收起。"""
+    try:
+        root = ET.fromstring(d.dump_hierarchy())
+    except Exception:
+        return False
+    target = None
+    for n in root.iter("node"):
+        rid = (n.get("resource-id") or "").split("/")[-1]
+        t = (n.get("text") or "").strip()
+        if rid == "desc" and t and "展开" in t:
+            target = parse_bounds(n.get("bounds"))
+            break
+    if not target:
+        return False
+    l, t, r, b = target
+    try:
+        d.click((l + r) // 2, (t + b) // 2)
+        time.sleep(rng.uniform(2.0, 3.5))
+        collapse = d(text="收起")
+        if collapse.exists:
+            collapse.click()
+            time.sleep(rng.uniform(0.4, 0.8))
+        return True
+    except Exception:
+        return False
+
+
+def share_copy_link(d, rng) -> bool:
+    """打开分享面板并点击“复制链接”。"""
+    btn = d(descriptionContains="分享视频")
+    if not btn.exists:
+        btn = d(descriptionContains="分享")
+    if not btn.exists:
+        return False
+    try:
+        btn.click()
+    except Exception:
+        return False
+    deadline = time.time() + 6
+    while time.time() < deadline:
+        link = d(text="复制链接")
+        if link.exists:
+            try:
+                link.click()
+                time.sleep(rng.uniform(1.2, 2.0))
+                if d(description="底部工作表").exists:
+                    d.press("back")
+                    time.sleep(0.8)
+                return True
+            except Exception:
+                return False
+        time.sleep(0.4)
+    try:
+        d.press("back")
+    except Exception:
+        pass
+    return False
 
 
 def handle_interest_prompt(d, rng) -> bool:
@@ -914,6 +978,14 @@ def run_session(d, rng, args, duration_sec: float, session_no: int, used_comment
             stats.watch_seconds += watch
             log(f"第 {i} 条：非越南内容，观看 {watch:.1f}s（{item.title} {item.caption[:20]!r}）")
             time.sleep(watch)
+            if args.detail_rate > 0 and rng.random() < args.detail_rate:
+                if open_caption_detail(d, rng):
+                    stats.details += 1
+                    log("  展开文案查看详情")
+            if args.share_rate > 0 and rng.random() < args.share_rate:
+                if share_copy_link(d, rng):
+                    stats.shares += 1
+                    log("  分享面板 → 复制链接")
             swipe_feed(d, rng)
             time.sleep(rng.uniform(1.0, 2.0))
             continue
@@ -930,6 +1002,15 @@ def run_session(d, rng, args, duration_sec: float, session_no: int, used_comment
         log(f"第 {i} 条：越南语{'·' + '/'.join(topics) if topics else ''}，{mode} {watch:.1f}s（{item.caption[:30]!r}）")
         time.sleep(watch)
         stats.watch_seconds += watch
+
+        if args.detail_rate > 0 and rng.random() < args.detail_rate:
+            if open_caption_detail(d, rng):
+                stats.details += 1
+                log("  展开文案查看详情")
+        if args.share_rate > 0 and rng.random() < args.share_rate:
+            if share_copy_link(d, rng):
+                stats.shares += 1
+                log("  分享面板 → 复制链接")
 
         if args.like_rate > 0 and not item.liked:
             prob = like_probability(item, args)
@@ -975,6 +1056,8 @@ def main() -> int:
                         default=0.2, help="越南语视频发表评论的概率")
     parser.add_argument("--max-comments", "--max-replies", dest="max_comments", type=int,
                         default=3, help="每轮最多发表几条评论")
+    parser.add_argument("--detail-rate", type=float, default=0.10, help="随机展开文案详情的概率")
+    parser.add_argument("--share-rate", type=float, default=0.08, help="随机分享并复制链接的概率")
     parser.add_argument("--full-watch-min", type=float, default=30.0, help="完播型最短停留秒数")
     parser.add_argument("--full-watch-max", type=float, default=70.0, help="完播型最长停留秒数")
     parser.add_argument("--normal-watch-min", type=float, default=10.0, help="部分观看最短停留秒数")
@@ -1050,7 +1133,8 @@ def main() -> int:
             merge_stats(total, part)
             log(
                 f"第 {sessions_done} 轮结束：{part.videos} 条（越南语 {part.vietnamese}、"
-                f"广告 {part.ads}、直播 {part.lives}、照片 {part.photos}），点赞 {part.likes}，评论 {part.comments}，"
+                f"广告 {part.ads}、直播 {part.lives}、照片 {part.photos}），点赞 {part.likes}，"
+                f"评论 {part.comments}，详情 {part.details}，分享 {part.shares}，"
                 f"停留 {part.watch_seconds / 60:.1f} 分钟"
             )
             if args.sessions and sessions_done >= args.sessions:
@@ -1068,7 +1152,8 @@ def main() -> int:
     suffix = "（dry-run，未实际点赞/评论）" if args.dry_run else ""
     log(
         f"累计：{sessions_done} 轮，{total.videos} 条视频（越南语 {total.vietnamese}、"
-        f"广告 {total.ads}、直播 {total.lives}、照片 {total.photos}），点赞 {total.likes}，评论 {total.comments}，"
+        f"广告 {total.ads}、直播 {total.lives}、照片 {total.photos}），点赞 {total.likes}，"
+        f"评论 {total.comments}，详情 {total.details}，分享 {total.shares}，"
         f"视频内停留 {total.watch_seconds / 60:.1f} 分钟，总耗时 {elapsed / 60:.1f} 分钟{suffix}"
     )
     return 0

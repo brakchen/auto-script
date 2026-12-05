@@ -118,6 +118,8 @@ Windows 下建议用 Git Bash 或 PowerShell 运行；脚本已处理 UTF-8 输�
 | `--like-rate` | `0.45` | 越南内容点赞基础概率 |
 | `--like-cap` | `0.9` | 点赞概率上限 |
 | `--comment-rate`（别名 `--reply-rate`） | `0.2` | 越南内容发表评论的概率 |
+| `--detail-rate` | `0.10` | 随机展开文案详情的概率 |
+| `--share-rate` | `0.08` | 随机打开分享面板并复制链接的概率 |
 | `--max-comments`（别名 `--max-replies`） | `3` | 每轮最多发几条评论 |
 | `--full-watch-min` / `--full-watch-max` | `30` / `70` | 完播型停留秒数 |
 | `--normal-watch-min` / `--normal-watch-max` | `10` / `25` | 普通观看秒数 |
@@ -139,7 +141,7 @@ Windows 下建议用 Git Bash 或 PowerShell 运行；脚本已处理 UTF-8 输�
 3. 直播 → 快速上滑跳过（不点击）
 4. 广告（`赞助` / `广告音乐` / `Sponsored`）→ 停留 0.4–0.9 秒后划走
 5. 照片帖（`tv_label` 为“照片”）→ 横滑浏览 2–4 张
-6. 普通视频 → 按停留策略观看，按概率点赞/评论
+6. 普通视频 → 按停留策略观看，按概率点赞/评论/看详情/分享
 7. 快速上滑进入下一条，停顿 1–2.5 秒
 
 ### 6.2 越南内容判断
@@ -183,22 +185,27 @@ Windows 下建议用 Git Bash 或 PowerShell 运行；脚本已处理 UTF-8 输�
   5. 同一轮内避免重复文本
 - 评论模板位于 `COMMENT_TEMPLATES`、`TOPIC_COMMENTS`，可自行增删
 
-### 6.5 照片帖横滑
+### 6.5 详情与分享
 
+- 详情：文案包含“…展开”时，按 `--detail-rate` 概率点击展开全文，停留 2–3.5 秒后点“收起”
+- 分享：按 `--share-rate` 概率点击分享按钮，面板出现后点击“复制链接”，面板通常自动关闭
+- 两个动作都会计入统计（详情/分享次数）
+
+### 6.6 照片帖横滑
 - 通过 `tv_label` 文本 `照片` / `Photo` 识别
 - 使用 `adb shell input swipe` 注入，约 300px、80–150ms，屏幕中部起手
 - 每滑一张对比照片区域截图，确认翻页；失败换参数重试一次
 - 单图或最后一张自动停止，然后快速上滑离开
 - 误入主页 / “限时动态”会自动按返回恢复
 
-### 6.6 作息与轮次
+### 6.7 作息与轮次
 
 - 使用固定 UTC+7（越南无夏令时），不依赖设备时区
 - 每轮结束：`force-stop` TikTok → 随机休息 → 下一轮自动 `app_start`
 - 时段外等待活跃时段时也会关闭 TikTok 进程
 - `Ctrl+C` 可随时中断，恢复屏幕超时设置后退出
 
-### 6.7 异常恢复
+### 6.8 异常恢复
 
 - 同一条视频连续出现两次：先快速上滑重试，仍卡住则点击“推荐”刷新
 - 连续遇到 3 条直播：刷新推荐页
@@ -224,7 +231,7 @@ androidc-script/
 |---|---|
 | 常量与词表 | `VI_CHARS`、`VI_WORDS`、`VI_STRONG_SURNAMES`、`VI_NAME_TOKENS`、`VI_HASHTAGS`、`VI_PLACES`、`TOPICS`、`COMMENT_TEMPLATES`、`TOPIC_COMMENTS` |
 | 识别 | `is_vietnamese`、`is_vietnamese_author`、`is_vietnamese_item`、`parse_feed`、`parse_count`、`comment_category`、`topics_of`、`like_probability` |
-| 设备操作 | `connect`、`wake`、`launch_tiktok`、`stop_tiktok`、`swipe_feed`、`swipe_photo`、`like_video`、`handle_interest_prompt` |
+| 设备操作 | `connect`、`wake`、`launch_tiktok`、`stop_tiktok`、`swipe_feed`、`swipe_photo`、`like_video`、`handle_interest_prompt`、`open_caption_detail`、`share_copy_link` |
 | 照片 | `_photo_signature`、`_photo_changed`、`swipe_photo_verified` |
 | 评论区 | `open_comments`、`close_comments`、`collect_comment_texts`、`summarize_comments`、`pick_comment_text`、`comment_on_video` |
 | 时间与轮次 | `parse_windows`、`now_vn`、`in_active_window`、`next_window_start`、`window_end`、`sleep_for`、`wait_for_active` |
