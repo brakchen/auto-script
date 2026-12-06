@@ -151,6 +151,23 @@ def log(msg: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
 
+class CaptchaDetected(Exception):
+    pass
+
+
+CAPTCHA_PATTERNS = (
+    "请完成下列验证", "完成下列验证", "验证后继续", "拖动完成上方拼图",
+    "滑动验证", "安全验证", "人机验证", "输入验证码", "验证码",
+    "captcha", "slide to verify", "complete the verification",
+    "verify you are human", "verification code",
+)
+
+
+def captcha_present(xml: str) -> bool:
+    low = (xml or "").lower()
+    return any(p.lower() in low for p in CAPTCHA_PATTERNS)
+
+
 def parse_bounds(s):
     m = BOUNDS_RE.match(s or "")
     if not m:
@@ -892,6 +909,9 @@ def run_session(d, rng, args, duration_sec: float, session_no: int, used_comment
 
         try:
             xml = d.dump_hierarchy()
+            if captcha_present(xml):
+                log("检测到验证码/人机验证，停止操作")
+                raise CaptchaDetected()
             if handle_interest_prompt(d, rng):
                 continue
             if not any(k in xml for k in ("首页", "推荐", "Home", "For You")) or "限时动态" in xml:
@@ -907,6 +927,8 @@ def run_session(d, rng, args, duration_sec: float, session_no: int, used_comment
                 last_sig = None
                 continue
             item = parse_feed(xml)
+        except CaptchaDetected:
+            raise
         except Exception as exc:
             log(f"第 {i} 条界面读取失败：{exc}")
             swipe_feed(d, rng)
@@ -1151,6 +1173,8 @@ def main() -> int:
             rest_secs = rng.uniform(args.min_rest, args.max_rest) * 60
             log(f"休息中，约 {rest_secs / 60:.1f} 分钟")
             sleep_for(rest_secs, rng)
+    except CaptchaDetected:
+        log("已暂停自动化：请在手机上完成验证码后再重新运行")
     except KeyboardInterrupt:
         log("收到中断，退出")
 
